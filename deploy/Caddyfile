@@ -1,0 +1,6 @@
+# Cambia el dominio por el tuyo. Caddy obtiene y renueva el HTTPS solo.
+# Los WebSockets pasan sin configuración extra.
+retos.tudominio.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}

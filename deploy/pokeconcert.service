@@ -1,0 +1,27 @@
+[Unit]
+Description=PokeConcert - combates Pokemon en directo
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/pokeconcert
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=2
+User=www-data
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=PUBLIC_URL=https://retos.tudominio.com
+# CAMBIA ESTAS DOS:
+Environment=ADMIN_PASSWORD=pon-una-contrasena-larga
+Environment=SESSION_SECRET=pon-aqui-una-cadena-aleatoria
+Environment=DATA_DIR=/var/lib/pokeconcert
+
+# Endurecimiento básico
+StateDirectory=pokeconcert
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
