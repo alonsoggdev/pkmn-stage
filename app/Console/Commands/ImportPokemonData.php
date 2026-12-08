@@ -90,6 +90,7 @@ class ImportPokemonData extends Command
             }
             $species[$sid] = [
                 'name' => $dex['name'],
+                'num' => $dex['num'],
                 'types' => $dex['types'],
                 'bs' => array_values(array_map(fn ($k) => $dex['baseStats'][$k], ['hp', 'atk', 'def', 'spa', 'spd', 'spe'])),
             ];

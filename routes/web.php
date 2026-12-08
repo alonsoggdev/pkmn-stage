@@ -19,6 +19,8 @@ Route::get('/play', [PlayController::class, 'page']);
 Route::get('/api/play', [PlayController::class, 'state']);
 Route::post('/api/play/choose', [PlayController::class, 'choose']);
 Route::post('/api/play/name', [PlayController::class, 'name']);
+Route::post('/api/play/team', [PlayController::class, 'team']);
+Route::get('/api/play/dex', [PlayController::class, 'dex']);
 
 // Panel de administración
 Route::get('/admin', [AdminController::class, 'page']);

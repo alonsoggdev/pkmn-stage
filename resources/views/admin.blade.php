@@ -70,7 +70,7 @@
         </div>
         <div class="row">
           <label>Duración máxima (min) <input name="maxMinutes" type="number" step="0.5" min="2" max="20"></label>
-          <label>Cuenta atrás (s) <input name="countdownSeconds" type="number" min="3" max="30"></label>
+          <label>Tiempo para elegir equipo (s) <input name="pickSeconds" type="number" min="10" max="120"></label>
         </div>
         <label class="chk"><input name="autoStart" type="checkbox"> Empezar solo cuando se llenen los asientos</label>
         <label class="chk"><input name="allowNames" type="checkbox"> Permitir que los jugadores pongan su nombre</label>

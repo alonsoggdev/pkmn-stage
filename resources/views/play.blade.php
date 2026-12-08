@@ -31,6 +31,29 @@
     <div id="lobbyCd" class="bigcd"></div>
   </section>
 
+  <section id="vPick" class="view">
+    <div class="pkHead">
+      <div><p class="kicker">ELIGE TU EQUIPO</p><b id="pkName" class="pkName">Entrenador 1</b></div>
+      <div id="pkCd" class="pkCd">30</div>
+    </div>
+    <div class="tbar"><i id="pkBar"></i></div>
+    <div id="slots" class="slots"></div>
+    <div class="pkBtns">
+      <button id="pkRandom" class="pkBtn">🎲 Aleatorio</button>
+      <button id="pkReady" class="pkBtn go" disabled>✅ ¡Listo!</button>
+    </div>
+    <div class="pkFilters">
+      <input id="pkSearch" type="search" placeholder="🔍 Buscar por nombre" autocomplete="off">
+      <select id="pkType"><option value="">Todos los tipos</option></select>
+      <select id="pkGen"><option value="">Todas las gen.</option></select>
+    </div>
+    <div id="pkList" class="pkList"></div>
+    <form id="pkNameForm" class="nameForm pkNameForm">
+      <input id="pkNameInput" maxlength="14" placeholder="Tu nombre (opcional)" autocomplete="off">
+      <button>OK</button>
+    </form>
+  </section>
+
   <section id="vBattle" class="view">
     <header>
       <div class="meta"><span id="opp">vs …</span><span id="clock">8:30</span></div>
@@ -57,6 +80,7 @@
   </section>
 </main>
 <script src="/static/common.js"></script>
+<script src="/static/pick.js"></script>
 <script src="/static/play.js"></script>
 </body>
 </html>

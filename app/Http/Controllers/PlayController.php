@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Pkmn\Access;
 use App\Pkmn\Table;
 use App\Pkmn\TableStore;
+use App\Pkmn\TeamFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,22 @@ class PlayController extends Controller
         $ok = TableStore::run(fn (Table $t) => $t->choose($pid, $data['kind'], (int) $data['index']));
 
         return response()->json(['ok' => $ok], $ok ? 200 : 422);
+    }
+
+    /** Equipo elegido (completo o a medias) durante la cuenta atrás. */
+    public function team(Request $request): JsonResponse
+    {
+        $data = $request->validate(['team' => 'present|array|max:6', 'team.*' => 'string|max:40', 'ready' => 'boolean']);
+        $pid = Access::pid($request);
+        $ok = TableStore::run(fn (Table $t) => $t->setTeam($pid, $data['team'], (bool) ($data['ready'] ?? false)));
+
+        return response()->json(['ok' => $ok], $ok ? 200 : 422);
+    }
+
+    /** Pokémon que se pueden elegir, para el buscador. */
+    public function dex(): JsonResponse
+    {
+        return response()->json(TeamFactory::catalog())->header('Cache-Control', 'public, max-age=3600');
     }
 
     public function name(Request $request): JsonResponse

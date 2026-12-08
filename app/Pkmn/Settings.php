@@ -19,6 +19,7 @@ class Settings
         'teamSize' => 3,
         'maxMinutes' => 8.5,
         'countdownSeconds' => 8,
+        'pickSeconds' => 30,
         'resultSeconds' => 20,
         'autoStart' => true,
         'allowNames' => true,
@@ -26,7 +27,7 @@ class Settings
 
     private const LIMITS = [
         'turnSeconds' => [8, 60], 'teamSize' => [1, 6], 'maxMinutes' => [2, 20],
-        'countdownSeconds' => [3, 30], 'resultSeconds' => [5, 120],
+        'countdownSeconds' => [3, 30], 'pickSeconds' => [10, 120], 'resultSeconds' => [5, 120],
     ];
 
     private static ?array $cache = null;

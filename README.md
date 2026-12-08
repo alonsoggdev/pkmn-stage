@@ -15,6 +15,7 @@ Hecho con **Laravel 13 / PHP 8.3**. No hace falta base de datos, Node ni WebSock
 
 ## Reglas de tiempo
 
+- **Elegir equipo:** cuando se llenan los asientos, cada jugador tiene 30 s (configurable) para montar su equipo desde el móvil. Puede buscar por nombre, tipo o generación, o pulsar «Aleatorio» tantas veces como quiera. Si se acaba el tiempo, los huecos libres se rellenan al azar. Si todos pulsan «¡Listo!», el combate empieza a los 3 s.
 - **Turnos:** 20 s por turno (configurable). Bajan a 10 s en los últimos 2 minutos y a 6 s en los últimos 45 s.
 - **Piloto automático:** si un jugador deja pasar 2 turnos sin elegir, el bot juega por él.
 - **Tope de partida:** 8,5 minutos. Al llegar al tope gana quien conserve más vida (en %).
@@ -25,6 +26,8 @@ Motor propio en PHP (`app/Pkmn/Battle.php`), más sencillo que Showdown:
 
 - Incluye: fórmula de daño de 5.ª gen en adelante, tabla de tipos, STAB, críticos, precisión, prioridad, estados (quemado, paralizado, dormido, congelado, envenenado y envenenado grave), cambios de estadísticas, curación, drenaje, retroceso, golpes múltiples, retroceso por miedo y Protección.
 - No incluye habilidades ni objetos.
+
+En el proyector, cada ataque tiene efectos especiales según su tipo y categoría (`public/static/fx.js`).
 
 Los datos (Pokémon, movimientos y sets de Random Battle) salen de los JSON públicos de Showdown y se guardan en `resources/data/`.
 

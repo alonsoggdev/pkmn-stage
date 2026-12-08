@@ -156,7 +156,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('bot');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('aaa')->postJson('/api/play/name', ['name' => 'Lucía <script>'])->assertOk();
-        $this->travel(9)->seconds();
+        $this->travel(31)->seconds();
 
         $snap = $this->screen();
         $this->assertSame('battle', $snap['phase']);
@@ -178,7 +178,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('pvp');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('bbb')->get('/j/'.$token);
-        $this->travel(9)->seconds();
+        $this->travel(31)->seconds();
         $end = $this->playOut(['aaa', 'bbb']);
         $this->assertSame('ended', $end['phase']);
         $this->assertTrue($end['result']['winnerSeat'] === null || $end['result']['humanWon']);
@@ -196,7 +196,7 @@ class GameFlowTest extends TestCase
     {
         $token = $this->newGame('bot');
         $this->asPhone('aaa')->get('/j/'.$token);
-        $this->travel(9)->seconds();
+        $this->travel(31)->seconds();
         $this->screen();
 
         // Nadie toca el móvil: dos turnos sin responder y entra el piloto automático
@@ -219,7 +219,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('pvp');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('bbb')->get('/j/'.$token);
-        $this->travel(9)->seconds();
+        $this->travel(31)->seconds();
         $this->screen();
         $this->travel(130)->seconds();
         $snap = $this->screen();
@@ -227,6 +227,66 @@ class GameFlowTest extends TestCase
         $snap = $this->screen();
         $this->assertSame('ended', $snap['phase']);
         $this->assertContains($snap['result']['reason'], ['time', 'tie']);
+    }
+
+    public function test_player_picks_team_and_gaps_are_filled_randomly(): void
+    {
+        $token = $this->newGame('bot');
+        $this->asPhone('aaa')->get('/j/'.$token);
+        $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.phase', 'countdown')->assertJsonPath('you.teamSize', 3);
+
+        // especie inexistente y repetida: se ignoran
+        $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu', 'fakemon', 'pikachu', 'garchomp'], 'ready' => false])->assertOk();
+        $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.pick', ['pikachu', 'garchomp']);
+        $this->assertSame(2, $this->screen()['seats'][0]['picked']);
+
+        $this->travel(31)->seconds();
+        $snap = $this->screen();
+        $this->assertSame('battle', $snap['phase']);
+        $mine = array_column($snap['battle']['board']['sides']['p1']['team'], 'species');
+        $this->assertCount(3, $mine);
+        $this->assertSame(['Pikachu', 'Garchomp'], array_slice($mine, 0, 2));
+        $this->assertCount(3, array_unique($mine));
+    }
+
+    public function test_everyone_ready_starts_early(): void
+    {
+        $token = $this->newGame('pvp');
+        $this->asPhone('aaa')->get('/j/'.$token);
+        $this->asPhone('bbb')->get('/j/'.$token);
+        // «Listo» con el equipo a medias no cuenta
+        $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu'], 'ready' => true])->assertOk();
+        $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.ready', false);
+
+        $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu', 'garchomp', 'gengar'], 'ready' => true])->assertOk();
+        $this->asPhone('bbb')->postJson('/api/play/team', ['team' => ['charizard'], 'ready' => false])->assertOk();
+        $this->assertFalse($this->screen()['allReady']);
+        $this->asPhone('bbb')->postJson('/api/play/team', ['team' => ['charizard', 'garchomp', 'pikachu'], 'ready' => true])->assertOk();
+        $this->assertTrue($this->screen()['allReady']);
+
+        // ya no se puede cambiar
+        $this->asPhone('bbb')->postJson('/api/play/team', ['team' => [], 'ready' => false])->assertStatus(422);
+
+        $this->travel(4)->seconds();
+        $snap = $this->screen();
+        $this->assertSame('battle', $snap['phase']);
+        $this->assertSame(['Charizard', 'Garchomp', 'Pikachu'], array_column($snap['battle']['board']['sides']['p2']['team'], 'species'));
+    }
+
+    public function test_team_outside_pick_phase_is_rejected(): void
+    {
+        $this->newGame('bot');
+        $this->asPhone('zzz')->postJson('/api/play/team', ['team' => ['pikachu'], 'ready' => false])->assertStatus(422);
+    }
+
+    public function test_dex_catalog_has_generations(): void
+    {
+        $dex = $this->getJson('/api/play/dex')->assertOk()->json();
+        $this->assertGreaterThan(400, count($dex));
+        $pika = collect($dex)->firstWhere('id', 'pikachu');
+        $this->assertSame(1, $pika['gen']);
+        $this->assertSame(['Electric'], $pika['types']);
+        $this->assertEqualsCanonicalizing(range(1, 9), collect($dex)->pluck('gen')->unique()->values()->all());
     }
 
     public function test_qr_svg_only_in_lobby(): void

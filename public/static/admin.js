@@ -3,7 +3,7 @@
   const { poll, post, fmtClock, el } = PC;
   const $ = (id) => document.getElementById(id);
   let st = null; let skew = 0; let poller = null;
-  const PHASE = { idle: 'Libre', lobby: 'Esperando jugadores', countdown: 'Cuenta atrás', battle: 'En combate', ended: 'Terminado' };
+  const PHASE = { idle: 'Libre', lobby: 'Esperando jugadores', countdown: 'Eligiendo equipo', battle: 'En combate', ended: 'Terminado' };
 
   function showLogin() {
     if (poller) { poller.stop(); poller = null; }
@@ -54,7 +54,7 @@
       }
       const n = st.seatsDetail.length;
       $('btnStart').textContent = st.mode === 'pvp' && n === 1 ? '▶ Empezar contra el bot' : '▶ Empezar ya';
-      $('startHint').textContent = p === 'countdown' ? 'Cuenta atrás en marcha: aún puedes expulsar o cancelar.' : (st.cfgFull.autoStart ? 'Empieza solo al llenarse los asientos.' : 'Pulsa «Empezar» cuando quieras.');
+      $('startHint').textContent = p === 'countdown' ? 'Están eligiendo equipo: «Empezar» lo completa al azar y arranca ya.' : (st.cfgFull.autoStart ? 'Empieza solo al llenarse los asientos.' : 'Pulsa «Empezar» cuando quieras.');
     }
     if (p === 'battle' && st.battle) $('battleNames').textContent = `${st.battle.names[0]}  vs  ${st.battle.names[1]}`;
     if (p === 'ended' && st.result) {

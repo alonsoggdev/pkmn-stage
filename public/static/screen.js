@@ -57,9 +57,10 @@
         img.src = `/screen/qr.svg${location.search}${location.search ? '&' : '?'}t=${m.token}`;
         $('qr').append(img);
       }
-      renderSeats(m.seats, m.mode);
+      renderSeats(m.seats, m.mode, phase === 'countdown' ? m.teamSize : 0);
       countdownEnd = m.countdownEnd;
       $('countdown').classList.toggle('on', phase === 'countdown');
+      $('cdLabel').textContent = m.allReady ? 'EL COMBATE EMPIEZA EN' : 'ELIGIENDO EQUIPO…';
       $('lobbyRule').textContent = m.mode === 'pvp'
         ? '⚡ Los DOS primeros en escanear se enfrentan'
         : '⚡ Solo el PRIMERO en escanear juega contra el bot';
@@ -94,8 +95,8 @@
   }
 
   let seatsKey = '';
-  function renderSeats(seats, mode) {
-    const key = JSON.stringify([seats, mode]);
+  function renderSeats(seats, mode, teamSize) {
+    const key = JSON.stringify([seats, mode, teamSize]);
     if (key === seatsKey) return;
     seatsKey = key;
     const box = $('seats'); box.innerHTML = '';
@@ -103,6 +104,7 @@
       const d = el('div', 'seat' + (s.taken ? ' taken' : '') + (s.bot ? ' bot' : ''));
       d.append(el('span', 'dot'));
       d.append(el('span', '', s.taken ? (s.bot ? `${s.name || 'Bot'} · rival` : s.name) : (mode === 'pvp' || i === 0 ? 'Esperando jugador…' : 'Bot')));
+      if (teamSize && s.taken && !s.bot) d.append(el('span', 'pickst' + (s.ready ? ' ok' : ''), s.ready ? '✔ ¡LISTO!' : `${s.picked}/${teamSize}`));
       box.append(d);
     });
   }
@@ -205,6 +207,30 @@
     b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
   }
 
+  // Centro del Pokémon de un lado, en coordenadas del campo (1920×1080)
+  function monCenter(side) {
+    const cv = $('fxc').getBoundingClientRect();
+    const r = $('mon' + SIDE[side]).getBoundingClientRect();
+    const k = cv.width / 1920;
+    return { x: (r.left - cv.left + r.width / 2) / k, y: (r.top - cv.top + r.height * .62) / k };
+  }
+
+  // Efectos especiales del ataque. Mira los eventos siguientes para saber si falló o era sobre sí mismo.
+  function moveFx(e) {
+    if (!window.FX) return;
+    const foe = e.side === 'p1' ? 'p2' : 'p1';
+    const next = [];
+    for (const x of queue) { if (x.k === 'move' || x.k === 'turn') break; next.push(x); }
+    const missed = next.length > 0 && next[0].k === 'text' && /falló|protegi|no afecta|no había/i.test(next[0].msg);
+    const hitsFoe = next.some((x) => x.k === 'damage' && x.side === foe) || (next.some((x) => x.k === 'status' && x.side === foe));
+    if (e.cat === 'Status' && !hitsFoe) {
+      anim(e.side, 'buff');
+      FX.aura({ at: monCenter(e.side), type: e.type });
+      return;
+    }
+    FX.attack({ from: monCenter(e.side), to: monCenter(foe), type: e.type, cat: e.cat, missed });
+  }
+
   function bump(cls) { stage.classList.remove(cls); void stage.offsetWidth; stage.classList.add(cls); setTimeout(() => stage.classList.remove(cls), 500); }
 
   // ───────────── reproducción de eventos ─────────────
@@ -223,7 +249,7 @@
         caption(e.msg);
         banner(e.move, e.type);
         anim(e.side, e.side === 'p1' ? 'lunge-l' : 'lunge-r');
-        if (e.cat === 'Status') anim(e.side, 'buff');
+        moveFx(e);
         break;
       }
       case 'damage': {

@@ -25,12 +25,18 @@
   // ───────────── estado ─────────────
   function onYou(m) {
     me = m;
-    if (m.seat == null) { const [t, x] = MSGS[m.reason] || MSGS.none; return msg(t, x); }
-    if (m.phase === 'lobby' || m.phase === 'countdown') {
+    if (m.seat == null) { PICK.leave(); const [t, x] = MSGS[m.reason] || MSGS.none; return msg(t, x); }
+    if (m.phase === 'countdown') {
+      view('vPick');
+      PICK.update(m, now);
+      return;
+    }
+    PICK.leave();
+    if (m.phase === 'lobby') {
       view('vLobby');
       $('lobbyName').textContent = m.name;
       $('nameForm').classList.toggle('hidden', !m.allowNames);
-      $('lobbyText').textContent = m.phase === 'countdown' ? '¡Prepárate!' : m.mode === 'pvp' ? 'Esperando al otro jugador…' : 'Esperando a que empiece…';
+      $('lobbyText').textContent = m.mode === 'pvp' ? 'Esperando al otro jugador…' : 'Esperando a que empiece…';
       return;
     }
     if (m.phase === 'battle') {

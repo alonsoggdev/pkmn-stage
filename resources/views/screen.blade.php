@@ -62,6 +62,7 @@
       </div>
 
       <div id="banner" class="banner"><span></span></div>
+      <canvas id="fxc" width="1920" height="1080"></canvas>
       <div id="floaters"></div>
     </div>
 
@@ -87,6 +88,7 @@
 </div>
 
 <script src="/static/common.js"></script>
+<script src="/static/fx.js"></script>
 <script src="/static/screen.js"></script>
 </body>
 </html>

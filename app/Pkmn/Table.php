@@ -4,7 +4,7 @@ namespace App\Pkmn;
 
 /**
  * La "mesa" del directo. Pasa por
- *   idle → lobby (QR) → countdown → battle → ended → idle
+ *   idle → lobby (QR) → countdown (cada jugador elige equipo) → battle → ended → idle
  * y gestiona asientos (los primeros en escanear), temporizadores, bot,
  * piloto automático y el tope de tiempo.
  *
@@ -35,6 +35,14 @@ class Table
     public array $banned = [];
 
     public int $countdownEnd = 0;
+
+    /** Equipo elegido por cada asiento durante la cuenta atrás: [asiento => [especies]] */
+    public array $picks = [];
+
+    /** [asiento => true] cuando el jugador ha pulsado «¡Listo!» */
+    public array $ready = [];
+
+    public bool $allReady = false;
 
     public ?Battle $battle = null;
 
@@ -143,6 +151,8 @@ class Table
         $this->b = [];
         $this->result = null;
         $this->countdownEnd = 0;
+        $this->picks = $this->ready = [];
+        $this->allReady = false;
     }
 
     public function create(string $mode, string $baseUrl): void
@@ -189,7 +199,7 @@ class Table
     public function setName(string $pid, string $raw): void
     {
         $i = $this->seatOf($pid);
-        if ($i < 0 || ! Settings::get('allowNames') || ! in_array($this->phase, ['lobby', 'countdown'], true)) {
+        if ($i < 0 || ! Settings::get('allowNames') || ! in_array($this->phase, ['lobby', 'countdown'], true) || ! empty($this->ready[$i])) {
             return;
         }
         $name = mb_substr(trim(preg_replace('/[^\p{L}\p{N} _.\-!]/u', '', $raw)), 0, 14);
@@ -198,10 +208,34 @@ class Table
         }
     }
 
+    /** Empieza el tiempo para elegir equipo. */
     public function beginCountdown(): void
     {
         $this->phase = 'countdown';
-        $this->countdownEnd = self::now() + Settings::get('countdownSeconds') * 1000;
+        $this->countdownEnd = self::now() + Settings::get('pickSeconds') * 1000;
+        $this->picks = $this->ready = [];
+        $this->allReady = false;
+    }
+
+    /** El móvil manda su equipo (completo o a medias) y si ya está listo. */
+    public function setTeam(string $pid, array $ids, bool $ready): bool
+    {
+        $i = $this->seatOf($pid);
+        if ($i < 0 || $this->phase !== 'countdown' || $this->allReady) {
+            return false;
+        }
+        $size = (int) Settings::get('teamSize');
+        $ids = array_slice(array_values(array_unique(array_filter($ids, fn ($id) => is_string($id) && isset(Dex::sets()[$id])))), 0, $size);
+        $this->picks[$i] = $ids;
+        $this->ready[$i] = $ready && count($ids) === $size;
+        $humans = array_keys(array_filter($this->seats, fn ($s) => ! $s['bot']));
+        if ($humans && ! array_filter($humans, fn ($h) => empty($this->ready[$h]))) {
+            // todos listos: arrancamos en 3 s
+            $this->allReady = true;
+            $this->countdownEnd = min($this->countdownEnd, self::now() + 3000);
+        }
+
+        return true;
     }
 
     public function kick(int $i): void
@@ -222,6 +256,8 @@ class Table
         unset($x);
         $this->phase = 'lobby';
         $this->countdownEnd = 0;
+        $this->picks = $this->ready = [];
+        $this->allReady = false;
         $this->log("Asiento expulsado: {$s['name']}");
     }
 
@@ -260,7 +296,15 @@ class Table
         $now = self::now();
         $this->phase = 'battle';
         $this->result = null;
-        $this->battle = Battle::create($names, TeamFactory::pair($size));
+        // Equipos: lo que haya elegido cada jugador, y el resto al azar
+        $taken = array_merge(...array_values($this->picks ?: [[]]));
+        $teams = [];
+        foreach ([0, 1] as $i) {
+            $ids = TeamFactory::fill($this->seats[$i]['bot'] ? [] : ($this->picks[$i] ?? []), $size, $taken);
+            $taken = array_merge($taken, $ids);
+            $teams[] = TeamFactory::build($ids);
+        }
+        $this->battle = Battle::create($names, $teams);
         $this->b = [
             'startedAt' => $now, 'endAt' => $now + (int) (Settings::get('maxMinutes') * 60000),
             'animUntil' => $now, 'overtime' => false, 'pending' => ['p1' => null, 'p2' => null],
@@ -515,7 +559,10 @@ class Table
         $out = [];
         for ($i = 0; $i < 2; $i++) {
             $s = $this->seats[$i] ?? null;
-            $out[] = $s ? ['taken' => true, 'name' => $s['name'], 'bot' => $s['bot']] : ['taken' => false];
+            $out[] = $s ? [
+                'taken' => true, 'name' => $s['name'], 'bot' => $s['bot'],
+                'picked' => count($this->picks[$i] ?? []), 'ready' => ! empty($this->ready[$i]),
+            ] : ['taken' => false];
         }
         if ($this->mode === 'bot' && ! isset($this->seats[1])) {
             $out[1] = ['taken' => true, 'name' => 'Bot', 'bot' => true];
@@ -548,6 +595,8 @@ class Table
             'token' => $lobby ? $this->token : null,
             'seats' => $this->seatsPublic(),
             'countdownEnd' => $this->phase === 'countdown' ? $this->countdownEnd : 0,
+            'allReady' => $this->allReady,
+            'teamSize' => (int) Settings::get('teamSize'),
             'battle' => $this->battle ? [
                 'startedAt' => $this->b['startedAt'], 'endAt' => $this->b['endAt'], 'names' => $this->b['names'],
                 'board' => $this->battle->board(), 'timer' => $this->timerInfo(),
@@ -581,6 +630,10 @@ class Table
             'name' => $i >= 0 ? $this->seats[$i]['name'] : null,
             'allowNames' => Settings::get('allowNames'),
             'countdownEnd' => $this->phase === 'countdown' ? $this->countdownEnd : 0,
+            'teamSize' => (int) Settings::get('teamSize'),
+            'pick' => $i >= 0 ? ($this->picks[$i] ?? []) : [],
+            'ready' => $i >= 0 && ! empty($this->ready[$i]),
+            'allReady' => $this->allReady,
             'opponent' => $i >= 0 && $this->battle ? $this->b['names'][$i === 0 ? 1 : 0] : null,
             'board' => $this->battle?->board(),
             'endAt' => $this->battle ? $this->b['endAt'] : 0,
