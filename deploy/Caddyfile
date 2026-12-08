@@ -1,6 +1,7 @@
 # Cambia el dominio por el tuyo. Caddy obtiene y renueva el HTTPS solo.
-# Los WebSockets pasan sin configuración extra.
 retos.tudominio.com {
+	root * /var/www/pkmn-stage/public
 	encode gzip
-	reverse_proxy 127.0.0.1:3000
+	php_fastcgi unix//run/php/php8.3-fpm.sock
+	file_server
 }
