@@ -71,13 +71,15 @@ header { padding: 12px 16px 0; }
 .pkCd { font-family: var(--display); font-size: 44px; color: var(--yellow); min-width: 70px; text-align: right; }
 .pkCd.urgent { color: var(--red); animation: pulse .5s infinite alternate; }
 @keyframes pulse { to { transform: scale(1.12); } }
-.slots { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+.slots.two .slot { height: 72px; }
+.slots.two .slot img { width: 48px; height: 42px; }
 .slot { position: relative; height: 86px; border-radius: 14px; border: 2px dashed rgba(255, 255, 255, .25); background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--dim); font: 700 15px var(--body); text-transform: uppercase; overflow: hidden; padding: 0 4px; }
 .slot.full { border: 2px solid var(--cyan); color: var(--ink); }
 .slot img { width: 56px; height: 52px; object-fit: contain; image-rendering: pixelated; }
 .slot span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .slot .x { position: absolute; top: 2px; right: 6px; color: var(--red); font-size: 16px; }
-.pkBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pkBtns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .pkBtn { border: 0; border-radius: 14px; padding: 13px 8px; font: 800 21px var(--body); text-transform: uppercase; background: var(--panel); color: var(--ink); border: 2px solid rgba(255, 255, 255, .25); }
 .pkBtn.go { background: var(--green); color: #06210f; border-color: transparent; }
 .pkBtn:disabled { opacity: .35; }
@@ -98,3 +100,6 @@ header { padding: 12px 16px 0; }
 .pkNameForm { max-width: none; }
 .pkNameForm input { padding: 9px 12px; font-size: 19px; }
 .locked .pkFilters, .locked .pkList, .locked #pkRandom { opacity: .3; pointer-events: none; }
+
+.bag .it .info small { display: block; opacity: .7; font-size: 14px; font-weight: 600; }
+.bag .back { justify-content: flex-start; font-weight: 800; }

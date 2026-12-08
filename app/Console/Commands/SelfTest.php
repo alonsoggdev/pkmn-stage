@@ -30,8 +30,8 @@ class SelfTest extends Command
             while (! $b->ended && $guard++ < 500) {
                 foreach (Battle::SIDES as $side) {
                     if ($b->request($side)) {
-                        [$k, $idx] = Bot::choose($b, $side);
-                        if (! $b->choose($side, $k, $idx)) {
+                        [$k, $idx, $tg] = Bot::choose($b, $side) + [2 => null];
+                        if (! $b->choose($side, $k, $idx, $tg)) {
                             $this->error("Elección inválida del bot: {$side} {$k} {$idx}");
 
                             return self::FAILURE;

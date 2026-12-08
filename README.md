@@ -15,7 +15,9 @@ Hecho con **Laravel 13 / PHP 8.3**. No hace falta base de datos, Node ni WebSock
 
 ## Reglas de tiempo
 
-- **Elegir equipo:** cuando se llenan los asientos, cada jugador tiene 30 s (configurable) para montar su equipo desde el móvil. Puede buscar por nombre, tipo o generación, o pulsar «Aleatorio» tantas veces como quiera. Si se acaba el tiempo, los huecos libres se rellenan al azar. Si todos pulsan «¡Listo!», el combate empieza a los 3 s.
+- **Elegir equipo:** cuando se llenan los asientos, cada jugador tiene 1 minuto (configurable) para elegir nombre de entrenador y montar su equipo de 6 desde el móvil. Puede buscar por nombre, tipo o generación, o pulsar «Aleatorio» tantas veces como quiera. Si se acaba el tiempo, los huecos libres se rellenan al azar. Si todos pulsan «¡Listo!», el combate empieza a los 3 s.
+- **Nivel 50:** todos los Pokémon, del jugador y del rival, van a nivel 50.
+- **Mochila:** cada entrenador lleva un Revivir, dos Superpociones, una Hiperpoción y un Antídoto. Usar un objeto gasta el turno y va antes que los ataques. El bot también los usa.
 - **Turnos:** 20 s por turno (configurable). Bajan a 10 s en los últimos 2 minutos y a 6 s en los últimos 45 s.
 - **Piloto automático:** si un jugador deja pasar 2 turnos sin elegir, el bot juega por él.
 - **Tope de partida:** 8,5 minutos. Al llegar al tope gana quien conserve más vida (en %).

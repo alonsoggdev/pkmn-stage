@@ -156,7 +156,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('bot');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('aaa')->postJson('/api/play/name', ['name' => 'Lucía <script>'])->assertOk();
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
 
         $snap = $this->screen();
         $this->assertSame('battle', $snap['phase']);
@@ -178,7 +178,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('pvp');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('bbb')->get('/j/'.$token);
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
         $end = $this->playOut(['aaa', 'bbb']);
         $this->assertSame('ended', $end['phase']);
         $this->assertTrue($end['result']['winnerSeat'] === null || $end['result']['humanWon']);
@@ -196,7 +196,7 @@ class GameFlowTest extends TestCase
     {
         $token = $this->newGame('bot');
         $this->asPhone('aaa')->get('/j/'.$token);
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
         $this->screen();
 
         // Nadie toca el móvil: dos turnos sin responder y entra el piloto automático
@@ -219,7 +219,7 @@ class GameFlowTest extends TestCase
         $token = $this->newGame('pvp');
         $this->asPhone('aaa')->get('/j/'.$token);
         $this->asPhone('bbb')->get('/j/'.$token);
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
         $this->screen();
         $this->travel(130)->seconds();
         $snap = $this->screen();
@@ -233,20 +233,24 @@ class GameFlowTest extends TestCase
     {
         $token = $this->newGame('bot');
         $this->asPhone('aaa')->get('/j/'.$token);
-        $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.phase', 'countdown')->assertJsonPath('you.teamSize', 3);
+        $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.phase', 'countdown')->assertJsonPath('you.teamSize', 6);
 
         // especie inexistente y repetida: se ignoran
         $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu', 'fakemon', 'pikachu', 'garchomp'], 'ready' => false])->assertOk();
         $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.pick', ['pikachu', 'garchomp']);
         $this->assertSame(2, $this->screen()['seats'][0]['picked']);
 
-        $this->travel(31)->seconds();
+        $this->travel(61)->seconds();
         $snap = $this->screen();
         $this->assertSame('battle', $snap['phase']);
         $mine = array_column($snap['battle']['board']['sides']['p1']['team'], 'species');
-        $this->assertCount(3, $mine);
+        $this->assertCount(6, $mine);
         $this->assertSame(['Pikachu', 'Garchomp'], array_slice($mine, 0, 2));
-        $this->assertCount(3, array_unique($mine));
+        $this->assertCount(6, array_unique($mine));
+        // todos a nivel 50, también el bot
+        foreach (['p1', 'p2'] as $side) {
+            $this->assertSame([50], array_values(array_unique(array_column($snap['battle']['board']['sides'][$side]['team'], 'level'))));
+        }
     }
 
     public function test_everyone_ready_starts_early(): void
@@ -258,10 +262,10 @@ class GameFlowTest extends TestCase
         $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu'], 'ready' => true])->assertOk();
         $this->asPhone('aaa')->getJson('/api/play')->assertJsonPath('you.ready', false);
 
-        $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu', 'garchomp', 'gengar'], 'ready' => true])->assertOk();
+        $this->asPhone('aaa')->postJson('/api/play/team', ['team' => ['pikachu', 'garchomp', 'gengar', 'snorlax', 'lucario', 'gyarados'], 'ready' => true])->assertOk();
         $this->asPhone('bbb')->postJson('/api/play/team', ['team' => ['charizard'], 'ready' => false])->assertOk();
         $this->assertFalse($this->screen()['allReady']);
-        $this->asPhone('bbb')->postJson('/api/play/team', ['team' => ['charizard', 'garchomp', 'pikachu'], 'ready' => true])->assertOk();
+        $this->asPhone('bbb')->postJson('/api/play/team', ['team' => ['charizard', 'garchomp', 'pikachu', 'blastoise', 'venusaur', 'dragonite'], 'ready' => true])->assertOk();
         $this->assertTrue($this->screen()['allReady']);
 
         // ya no se puede cambiar
@@ -270,7 +274,28 @@ class GameFlowTest extends TestCase
         $this->travel(4)->seconds();
         $snap = $this->screen();
         $this->assertSame('battle', $snap['phase']);
-        $this->assertSame(['Charizard', 'Garchomp', 'Pikachu'], array_column($snap['battle']['board']['sides']['p2']['team'], 'species'));
+        $this->assertSame(['Charizard', 'Garchomp', 'Pikachu', 'Blastoise', 'Venusaur', 'Dragonite'], array_column($snap['battle']['board']['sides']['p2']['team'], 'species'));
+    }
+
+    public function test_items_from_the_phone(): void
+    {
+        $token = $this->newGame('bot');
+        $this->asPhone('aaa')->get('/j/'.$token);
+        $this->travel(61)->seconds();
+        $this->assertSame('battle', $this->screen()['phase']);
+        $req = null;
+        for ($i = 0; $i < 10 && ! $req; $i++) {
+            $req = $this->asPhone('aaa')->getJson('/api/play?after=0')->json('request');
+            $req || $this->travel(1)->seconds();
+        }
+        $this->assertSame('move', $req['kind']);
+        $bag = array_column($req['bag'], null, 'id');
+        $this->assertSame(['revive' => 1, 'superpotion' => 2, 'hyperpotion' => 1, 'antidote' => 1], array_column($req['bag'], 'count', 'id'));
+        // a plena vida no hay a quién dar una poción ni a quién revivir
+        $this->assertSame([], $bag['superpotion']['targets']);
+        $this->assertSame([], $bag['revive']['targets']);
+        $this->asPhone('aaa')->postJson('/api/play/choose', ['kind' => 'item', 'index' => $bag['superpotion']['i'], 'target' => 1])->assertStatus(422);
+        $this->asPhone('aaa')->postJson('/api/play/choose', ['kind' => 'item', 'index' => $bag['superpotion']['i']])->assertStatus(422);
     }
 
     public function test_team_outside_pick_phase_is_rejected(): void

@@ -35,7 +35,8 @@
 
   function renderSlots() {
     const box = $('slots'); box.innerHTML = '';
-    box.style.setProperty('--n', size);
+    box.style.setProperty('--n', size > 3 ? Math.ceil(size / 2) : size);
+    box.classList.toggle('two', size > 3);
     for (let i = 0; i < size; i++) {
       const id = team[i];
       const p = id && byId[id];

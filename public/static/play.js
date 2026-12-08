@@ -103,13 +103,49 @@
       b.onclick = () => choose({ kind: 'switch', index: p.i });
       team.append(b);
     }
+    renderBag(r);
     if (navigator.vibrate) navigator.vibrate(120);
+  }
+
+  // Mochila: primero el objeto, luego a qué Pokémon se le aplica.
+  function renderBag(r, item) {
+    const bag = $('bag'); bag.innerHTML = '';
+    const items = (r.bag || []).filter((it) => it.count > 0);
+    $('bagToggle').classList.toggle('hidden', r.kind !== 'move' || !items.some((it) => it.targets.length));
+    if (r.kind !== 'move') { bag.classList.remove('open'); return; }
+    if (!item) {
+      for (const it of items) {
+        const b = el('button', 'sw it'); b.disabled = !it.targets.length;
+        const info = el('div', 'info');
+        info.append(el('b', '', `${it.name} ×${it.count}`));
+        info.append(el('small', '', it.desc));
+        b.append(info);
+        b.onclick = () => renderBag(r, it);
+        bag.append(b);
+      }
+      return;
+    }
+    const back = el('button', 'sw back', `← ${item.name}: ¿en quién?`);
+    back.onclick = () => renderBag(r);
+    bag.append(back);
+    for (const p of r.team.filter((p) => item.targets.includes(p.i))) {
+      const b = el('button', 'sw');
+      const im = el('img');
+      im.onerror = () => { if (!im.dataset.f) { im.dataset.f = 1; im.src = PC.spriteUrls(p.species, false)[1]; } else im.style.visibility = 'hidden'; };
+      im.src = iconUrl(p.species); b.append(im);
+      const info = el('div', 'info'); info.append(el('b', '', p.species + (p.fainted ? ' ✖' : '')));
+      const hp = el('div', 'hp'); const bar = el('i'); bar.style.width = p.hp + '%'; bar.className = p.hp <= 20 ? 'low' : p.hp <= 50 ? 'mid' : ''; hp.append(bar);
+      info.append(hp); b.append(info);
+      b.onclick = () => choose({ kind: 'item', index: item.i, target: p.i });
+      bag.append(b);
+    }
   }
 
   function waiting(text) {
     req = null;
     $('moves').innerHTML = ''; $('team').innerHTML = ''; $('team').classList.remove('open');
     $('swToggle').classList.add('hidden');
+    $('bag').innerHTML = ''; $('bag').classList.remove('open'); $('bagToggle').classList.add('hidden');
     $('prompt').textContent = text || 'Mira la pantalla…'; $('prompt').className = 'prompt';
     $('tbar').style.width = '0';
   }
@@ -123,7 +159,8 @@
   }
 
   // ───────────── eventos de UI ─────────────
-  $('swToggle').onclick = () => $('team').classList.toggle('open');
+  $('swToggle').onclick = () => { $('bag').classList.remove('open'); $('team').classList.toggle('open'); };
+  $('bagToggle').onclick = () => { if (req) renderBag(req); $('team').classList.remove('open'); if ($('bag').classList.toggle('open')) $('bagToggle').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('nameForm').onsubmit = (e) => { e.preventDefault(); post('/api/play/name', { name: $('nameInput').value }); $('nameInput').blur(); };
 
   // ───────────── reloj ─────────────

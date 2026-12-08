@@ -17,7 +17,7 @@ class Table
     public const BOT_NAMES = ['Rival Bot', 'Bot Rojo', 'Bot Azul', 'Dr. Bot', 'Capitán Bot'];
 
     // Duración (ms) que la pantalla tarda en animar cada evento: igual que en screen.js
-    public const DUR = ['switch' => 1500, 'move' => 1300, 'damage' => 900, 'heal' => 800, 'faint' => 1500, 'status' => 900, 'text' => 1000, 'turn' => 200, 'win' => 0];
+    public const DUR = ['switch' => 1500, 'move' => 1300, 'damage' => 900, 'heal' => 800, 'item' => 1100, 'revive' => 1300, 'faint' => 1500, 'status' => 900, 'text' => 1000, 'turn' => 200, 'win' => 0];
 
     private const MAX_EVENTS = 500;
 
@@ -368,7 +368,7 @@ class Table
     }
 
     /** Elección desde el móvil. */
-    public function choose(string $pid, string $kind, int $index): bool
+    public function choose(string $pid, string $kind, int $index, ?int $target = null): bool
     {
         $i = $this->seatOf($pid);
         if ($this->phase !== 'battle' || ! $this->battle || $this->battle->ended || $i < 0) {
@@ -380,12 +380,13 @@ class Table
             return false;
         }
 
-        return $this->submit($side, $kind, $index, false);
+        return $this->submit($side, [$kind, $index, $target], false);
     }
 
-    private function submit(string $side, string $kind, int $index, bool $timedOut): bool
+    /** @param  array{0:string,1:int,2?:?int}  $c  [tipo, índice, objetivo] */
+    private function submit(string $side, array $c, bool $timedOut): bool
     {
-        if (! $this->battle->choose($side, $kind, $index)) {
+        if (! $this->battle->choose($side, $c[0], $c[1], $c[2] ?? null)) {
             return false;
         }
         $this->b['pending'][$side]['chosen'] = true;
@@ -417,8 +418,7 @@ class Table
         }
         $auto = $seat['autopilot'];
         unset($seat);
-        [$kind, $idx] = $auto ? Bot::choose($this->battle, $side) : $this->defaultChoice($side);
-        $this->submit($side, $kind, $idx, true);
+        $this->submit($side, $auto ? Bot::choose($this->battle, $side) : $this->defaultChoice($side), true);
     }
 
     /** Lo que se elige si el jugador no responde: primer movimiento usable o primer cambio posible. */
@@ -537,8 +537,7 @@ class Table
                 continue;
             }
             if (! $p['human'] && $now >= $p['botAt']) {
-                [$kind, $idx] = Bot::choose($this->battle, $side);
-                $this->submit($side, $kind, $idx, true);
+                $this->submit($side, Bot::choose($this->battle, $side), true);
 
                 return true;
             }

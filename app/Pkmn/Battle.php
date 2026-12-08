@@ -31,6 +31,14 @@ class Battle
         'spe' => 'la Velocidad', 'accuracy' => 'la Precisión', 'evasion' => 'la Evasión',
     ];
 
+    /** Mochila de cada entrenador: id => [nombre, cantidad inicial] */
+    public const ITEMS = [
+        'revive' => ['name' => 'Revivir', 'count' => 1, 'desc' => 'Reanima a un Pokémon debilitado con la mitad de sus PS'],
+        'superpotion' => ['name' => 'Superpoción', 'count' => 2, 'desc' => 'Recupera 60 PS'],
+        'hyperpotion' => ['name' => 'Hiperpoción', 'count' => 1, 'desc' => 'Recupera 120 PS'],
+        'antidote' => ['name' => 'Antídoto', 'count' => 1, 'desc' => 'Cura el envenenamiento'],
+    ];
+
     private const STRUGGLE = ['name' => 'Struggle', 'type' => 'Normal', 'cat' => 'Physical', 'bp' => 50, 'acc' => true, 'pp' => 1, 'pri' => 0];
 
     /** @var array<string, array{name:string, team:array, active:?int, vol:array}> */
@@ -57,7 +65,10 @@ class Battle
     {
         $b = new self;
         foreach (self::SIDES as $i => $side) {
-            $b->sides[$side] = ['name' => $names[$i], 'team' => $teams[$i], 'active' => null, 'vol' => self::freshVolatiles()];
+            $b->sides[$side] = [
+                'name' => $names[$i], 'team' => $teams[$i], 'active' => null, 'vol' => self::freshVolatiles(),
+                'bag' => array_map(fn ($it) => $it['count'], self::ITEMS),
+            ];
         }
 
         return $b;
@@ -151,18 +162,38 @@ class Battle
             $struggle = ! array_filter($moves, fn ($m) => ! $m['disabled']);
         }
 
+        $bag = [];
+        if ($kind === 'move') {
+            foreach (array_keys(self::ITEMS) as $n => $id) {
+                $targets = array_values(array_filter(range(1, count($s['team'])), fn ($t) => $this->itemFits($side, $id, $t)));
+                $bag[] = [
+                    'i' => $n + 1, 'id' => $id, 'name' => self::ITEMS[$id]['name'], 'desc' => self::ITEMS[$id]['desc'],
+                    'count' => $this->bagCount($side, $id), 'targets' => $targets,
+                ];
+            }
+        }
+
         return [
             'kind' => $kind, 'moves' => $moves, 'team' => $team, 'struggle' => $struggle,
-            'canSwitch' => (bool) $this->bench($side),
+            'canSwitch' => (bool) $this->bench($side), 'bag' => $bag,
         ];
     }
 
     /** Valida y guarda la elección. Devuelve false si no es válida. */
-    public function choose(string $side, string $kind, int $index): bool
+    public function choose(string $side, string $kind, int $index, ?int $target = null): bool
     {
         $req = $this->request($side);
         if (! $req) {
             return false;
+        }
+        if ($kind === 'item') {
+            $id = array_keys(self::ITEMS)[$index - 1] ?? null;
+            if ($req['kind'] !== 'move' || ! $id || ! $target || ! $this->itemFits($side, $id, $target)) {
+                return false;
+            }
+            $this->choices[$side] = ['item', $index, $target];
+
+            return true;
         }
         if ($kind === 'switch') {
             if (! in_array($index - 1, $this->bench($side), true)) {
@@ -237,8 +268,8 @@ class Battle
         $actions = [];
         foreach (self::SIDES as $side) {
             [$kind, $idx] = $choices[$side];
-            $pri = $kind === 'switch' ? 7 : $this->moveData($side, $idx)['pri'];
-            $actions[] = ['side' => $side, 'kind' => $kind, 'idx' => $idx, 'pri' => $pri, 'spe' => $this->speed($side), 'r' => mt_rand()];
+            $pri = match ($kind) { 'switch' => 7, 'item' => 6, default => $this->moveData($side, $idx)['pri'] };
+            $actions[] = ['side' => $side, 'kind' => $kind, 'idx' => $idx, 'target' => $choices[$side][2] ?? null, 'pri' => $pri, 'spe' => $this->speed($side), 'r' => mt_rand()];
         }
         usort($actions, fn ($a, $b) => [$b['pri'], $b['spe'], $b['r']] <=> [$a['pri'], $a['spe'], $a['r']]);
 
@@ -249,6 +280,8 @@ class Battle
             }
             if ($a['kind'] === 'switch') {
                 $this->switchIn($a['side'], $a['idx'] - 1);
+            } elseif ($a['kind'] === 'item') {
+                $this->useItem($a['side'], array_keys(self::ITEMS)[$a['idx'] - 1], $a['target']);
             } else {
                 $this->useMove($a['side'], $a['idx']);
             }
@@ -306,6 +339,67 @@ class Battle
             'k' => 'switch', 'side' => $side, 'species' => $m['species'], 'level' => $m['level'],
             'hp' => self::pct($m), 'status' => $m['status'], 'trainer' => $s['name'], 'drag' => false,
         ]);
+    }
+
+    // ───────────────────────── objetos ─────────────────────────
+
+    public function bagCount(string $side, string $id): int
+    {
+        return (int) ($this->sides[$side]['bag'][$id] ?? self::ITEMS[$id]['count']);
+    }
+
+    /** ¿Se puede usar este objeto en el Pokémon número $target (base 1)? */
+    public function itemFits(string $side, string $id, int $target): bool
+    {
+        $m = $this->sides[$side]['team'][$target - 1] ?? null;
+        if (! $m || $this->bagCount($side, $id) <= 0) {
+            return false;
+        }
+
+        return match ($id) {
+            'revive' => $m['fainted'],
+            'superpotion', 'hyperpotion' => ! $m['fainted'] && $m['hp'] < $m['stats']['hp'],
+            'antidote' => ! $m['fainted'] && in_array($m['status'], ['psn', 'tox'], true),
+            default => false,
+        };
+    }
+
+    private function useItem(string $side, string $id, int $target): void
+    {
+        $s = &$this->sides[$side];
+        $item = self::ITEMS[$id]['name'];
+        $m = &$s['team'][$target - 1];
+        $isActive = $target - 1 === $s['active'];
+        $this->emit(['k' => 'item', 'side' => $side, 'item' => $id, 'slot' => $target - 1, 'msg' => "¡{$s['name']} usó {$item} en {$m['species']}!"]);
+        if (! $this->itemFits($side, $id, $target)) {
+            $this->text('Pero no tuvo ningún efecto...', 'meh');
+
+            return;
+        }
+        $s['bag'][$id] = $this->bagCount($side, $id) - 1;
+        switch ($id) {
+            case 'revive':
+                $m['fainted'] = false;
+                $m['hp'] = max(1, intdiv($m['stats']['hp'], 2));
+                $m['status'] = '';
+                $m['slp'] = $m['tox'] = 0;
+                $m['boosts'] = self::freshBoosts();
+                $this->emit(['k' => 'revive', 'side' => $side, 'slot' => $target - 1, 'hp' => self::pct($m), 'msg' => "¡{$m['species']} se ha recuperado!"]);
+                break;
+            case 'superpotion':
+            case 'hyperpotion':
+                $before = $m['hp'];
+                $m['hp'] = min($m['stats']['hp'], $m['hp'] + ($id === 'superpotion' ? 60 : 120));
+                $msg = "{$m['species']} recuperó ".($m['hp'] - $before).' PS.';
+                $this->emit($isActive ? ['k' => 'heal', 'side' => $side, 'hp' => self::pct($m), 'msg' => $msg] : ['k' => 'text', 'msg' => $msg, 'tone' => 'good']);
+                break;
+            case 'antidote':
+                $m['status'] = '';
+                $m['tox'] = 0;
+                $msg = "¡{$m['species']} ya no está envenenado!";
+                $this->emit($isActive ? ['k' => 'status', 'side' => $side, 'status' => '', 'msg' => $msg] : ['k' => 'text', 'msg' => $msg, 'tone' => 'good']);
+                break;
+        }
     }
 
     private function useMove(string $side, int $idx): void

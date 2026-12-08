@@ -5,7 +5,7 @@
   const stage = $('stage');
 
   // Duraciones: deben coincidir con App\Pkmn\Table::DUR
-  const DUR = { switch: 1500, move: 1300, damage: 900, heal: 800, faint: 1500, status: 900, text: 1000, forme: 900, turn: 200, win: 0 };
+  const DUR = { switch: 1500, move: 1300, damage: 900, heal: 800, item: 1100, revive: 1300, faint: 1500, status: 900, text: 1000, forme: 900, turn: 200, win: 0 };
 
   // ── escalado 1920×1080 ──
   function fit() {
@@ -259,6 +259,17 @@
         if (diff > 0) floater(e.side, `-${diff}%`);
         if (diff >= 30) bump('shake');
         if (e.from && !/^(move|\[)/.test(e.from)) caption(`${e.from.replace(/^(item|ability): /, '')} le hace daño`, 'meh');
+        break;
+      }
+      case 'item':
+        caption(e.msg, 'good');
+        if (window.FX && board.sides[e.side].active === e.slot) FX.aura({ at: monCenter(e.side), type: 'Fairy' });
+        break;
+      case 'revive': {
+        const mon = board.sides[e.side].team[e.slot];
+        if (mon) { mon.fainted = false; mon.hp = e.hp; }
+        renderPips(e.side);
+        caption(e.msg, 'good');
         break;
       }
       case 'heal': setHp(e.side, e.hp); floater(e.side, '+', 'heal'); caption(e.msg); break;

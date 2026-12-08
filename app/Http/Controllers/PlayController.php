@@ -49,9 +49,12 @@ class PlayController extends Controller
 
     public function choose(Request $request): JsonResponse
     {
-        $data = $request->validate(['kind' => 'required|in:move,switch', 'index' => 'required|integer|min:1|max:6']);
+        $data = $request->validate([
+            'kind' => 'required|in:move,switch,item', 'index' => 'required|integer|min:1|max:6',
+            'target' => 'nullable|integer|min:1|max:6',
+        ]);
         $pid = Access::pid($request);
-        $ok = TableStore::run(fn (Table $t) => $t->choose($pid, $data['kind'], (int) $data['index']));
+        $ok = TableStore::run(fn (Table $t) => $t->choose($pid, $data['kind'], (int) $data['index'], isset($data['target']) ? (int) $data['target'] : null));
 
         return response()->json(['ok' => $ok], $ok ? 200 : 422);
     }

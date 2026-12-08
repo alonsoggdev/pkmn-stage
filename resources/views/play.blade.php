@@ -70,6 +70,8 @@
       <div id="moves" class="moves"></div>
       <button id="swToggle" class="swToggle">🔄 Cambiar de Pokémon</button>
       <div id="team" class="team"></div>
+      <button id="bagToggle" class="swToggle">🎒 Mochila</button>
+      <div id="bag" class="team bag"></div>
     </div>
   </section>
 

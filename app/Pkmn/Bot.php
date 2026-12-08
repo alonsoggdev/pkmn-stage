@@ -9,7 +9,7 @@ namespace App\Pkmn;
  */
 class Bot
 {
-    /** @return array{0:string,1:int} [tipo, índice] p. ej. ['move', 2] */
+    /** @return array{0:string,1:int,2?:int} [tipo, índice, objetivo] p. ej. ['move', 2] o ['item', 2, 1] */
     public static function choose(Battle $b, string $side): array
     {
         $req = $b->request($side);
@@ -29,6 +29,9 @@ class Bot
 
         $me = $b->active($side);
         $hp = $me['hp'] / $me['stats']['hp'];
+        if ($item = self::item($b, $side, $req, $hp)) {
+            return $item;
+        }
         $best = null;
         foreach ($req['moves'] as $m) {
             if ($m['disabled']) {
@@ -49,6 +52,30 @@ class Bot
         }
 
         return ['move', $best[0]];
+    }
+
+    /** A veces usa la mochila: curar al que está en combate si va muy justo, antídoto o revivir. */
+    private static function item(Battle $b, string $side, array $req, float $hp): ?array
+    {
+        $bag = array_column($req['bag'] ?? [], null, 'id');
+        $active = $b->sides[$side]['active'] + 1;
+        $usable = fn ($id, $t) => isset($bag[$id]) && in_array($t, $bag[$id]['targets'], true);
+        if ($hp < 0.3 && mt_rand(1, 10) <= 6) {
+            $missing = $b->active($side)['stats']['hp'] - $b->active($side)['hp'];
+            foreach ($missing > 80 ? ['hyperpotion', 'superpotion'] : ['superpotion', 'hyperpotion'] as $id) {
+                if ($usable($id, $active)) {
+                    return ['item', $bag[$id]['i'], $active];
+                }
+            }
+        }
+        if ($hp > 0.4 && in_array($b->active($side)['status'], ['psn', 'tox'], true) && $usable('antidote', $active) && mt_rand(1, 10) <= 4) {
+            return ['item', $bag['antidote']['i'], $active];
+        }
+        if (isset($bag['revive']) && $bag['revive']['targets'] && $hp > 0.5 && mt_rand(1, 10) <= 2) {
+            return ['item', $bag['revive']['i'], $bag['revive']['targets'][0]];
+        }
+
+        return null;
     }
 
     private static function score(array $mv, array $me, array $foeTypes, float $hp): float

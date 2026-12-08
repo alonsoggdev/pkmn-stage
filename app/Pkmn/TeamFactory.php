@@ -5,6 +5,9 @@ namespace App\Pkmn;
 /** Genera equipos aleatorios a partir de los sets de Random Battle. */
 class TeamFactory
 {
+    /** Todos los Pokémon (jugadores y bot) combaten a este nivel. */
+    public const LEVEL = 50;
+
     /** @return array<int, array> dos equipos de $size Pokémon sin repetir especie */
     public static function pair(int $size): array
     {
@@ -86,6 +89,6 @@ class TeamFactory
             $moves[count($moves) - 1] = $attack;
         }
 
-        return Battle::makeMon($speciesId, (int) $set['level'], array_values($moves));
+        return Battle::makeMon($speciesId, self::LEVEL, array_values($moves));
     }
 }
